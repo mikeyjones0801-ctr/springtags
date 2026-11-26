@@ -470,7 +470,7 @@ const attestLimit = limit('attest', 15, 60)
    BASIC / STATIC ENDPOINTS
    ════════════════════════════════════════════════════════════════ */
 app.get('/', (_req, res) => {
-  res.type('html').send(`<html><body><h1 style="color:red;font-size:10px;">backend is created by z4eu and yes its in js bitch, discord.gg/distorttag</h1></body></html>`)
+  res.type('html').send(`<html><body><h1 style="color:red;font-size:10px;">backend is created by ghostyjr and yes its in js bitch, discord.gg/CITYTAGERS</h1></body></html>`)
 })
 
 // health: shallow by default; ?deep=1 + admin secret also pings Mongo
