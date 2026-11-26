@@ -56,7 +56,7 @@ const SECURITY_UPDATE_PENDING_DAYS = Number.parseInt(process.env.SECURITY_UPDATE
 
 const MOTHERSHIP_ENV_ID = '7f3a99dd-5598-4725-98cf-6538d28feb9f'
 const MOTHERSHIP_TITLE_ID = 'f3e9fb19'
-const APP_SHA256 = 'b416810c4efa7750b8495d6802fa8b782b21c31d0303be8cc71a2bb2a9755346'
+const APP_SHA256 = 'c9cf53e19b5737f926efd29f23b49d0c3b23edb9777bce22c2bb0ea65e8a3712'
 const APP_PACKAGE = 'com.carti.citytaggers'
 
 const DailyTees: string[] = [ // put the item codes here
