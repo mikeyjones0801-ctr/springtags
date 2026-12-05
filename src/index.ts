@@ -57,7 +57,7 @@ const SECURITY_UPDATE_PENDING_DAYS = Number.parseInt(process.env.SECURITY_UPDATE
 const MOTHERSHIP_ENV_ID = '7f3a99dd-5598-4725-98cf-6538d28feb9f'
 const MOTHERSHIP_TITLE_ID = 'f3e9fb19'
 const APP_SHA256 = '5bda60613283ed8d8c4e7a9eef210da1ffd0c7fe8355b2869d38417beab39a1f'
-const APP_PACKAGE = 'com.hunters.rytec'
+const APP_PACKAGE = 'com.aAquahunters.rytec'
 
 const DailyTees: string[] = [ // put the item codes here
   '', '', '', '', '', '', '', ''
