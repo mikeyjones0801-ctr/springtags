@@ -17,15 +17,15 @@ const need = (name: string): string => {
 const csv = (name: string) => (process.env[name] ?? '').split(',').map(s => s.trim()).filter(Boolean)
 
 // Env vars win if set; otherwise the old hardcoded values below are used.
-const TITLE_ID = env('PLAYFAB_TITLE_ID', '84F67')
-const SECRET_KEY = env('PLAYFAB_SECRET_KEY', 'YAMY37IYGZ7ZZZY3QFP5YAD1P7K841TEOZT6RTGDME7HUUKUPW')
-const APP_CREDENTIAL = env('OCULUS_APP_CREDENTIAL', 'OC|1645469147119406|e10f99c723fc40e5834ddcd7217fe3e7')   // OC|appid|secret (main app)
-const IAP_CREDENTIAL = env('OCULUS_IAP_CREDENTIAL', 'OC|1645469147119406|e10f99c723fc40e5834ddcd7217fe3e7')   // OC|appid|secret (IAP app)
-const IAP_APP_ID = process.env.OCULUS_IAP_APP_ID ?? '1645469147119406'
-const WEBHOOK_URL = env('DISCORD_WEBHOOK_URL', 'https://discord.com/api/webhooks/1425606254092619969/d1jk5OYLWus4Bj0razPzq62KHYZMRDIDpk65E1fuiTpkwBcu-JUP1hOjT0VcVYc6YRWx')
+const TITLE_ID = env('PLAYFAB_TITLE_ID', '386B6')
+const SECRET_KEY = env('PLAYFAB_SECRET_KEY', 'PJKUC3YGHBK4OYE7DO3G7O1NPW7W5OU6UXBCYRUWCPF6ZXYNRE')
+const APP_CREDENTIAL = env('OCULUS_APP_CREDENTIAL', 'OC|1432974233234125|ec5af68efc798b8f2e5fe6dc707ab694')   // OC|appid|secret (main app)
+const IAP_CREDENTIAL = env('OCULUS_IAP_CREDENTIAL', 'OC|1432974233234125|ec5af68efc798b8f2e5fe6dc707ab694')   // OC|appid|secret (IAP app)
+const IAP_APP_ID = process.env.OCULUS_IAP_APP_ID ?? '1432974233234125'
+const WEBHOOK_URL = env('DISCORD_WEBHOOK_URL', 'https://discord.com/api/webhooks/1569213377492942898/mbSEhny5BOjXBjgdtoJGGrSCus1ZYOcvLW4r4jYUhMZ9WrIoVOJ_2JADpci8wtCVianh')
 const MONGO_URI = env('MONGO_URI', 'mongodb+srv://randomcandycorn_db_user:6hLitA2imNRjYkN7@cluster0.r0e7hx0.mongodb.net/?appName=Cluster0')
 const INSERT_SECRET = env('INSERT_SECRET', 'youwillneverguessmypasswordBOIIIII')            // admin secret (x-auth-secret header)
-const PHOTON_APP_ID = process.env.PHOTON_APP_ID ?? '84F67'
+const PHOTON_APP_ID = process.env.PHOTON_APP_ID ?? '386B6'
 
 const ID_PREFIX = 'DISTORT828'
 const GAME_VERSION = env('GAME_VERSION', 'yourgameversion')
@@ -35,7 +35,7 @@ const BANNED_HWIDS = csv('BANNED_HWIDS')
 // Whitelist by Meta USER ID (numeric) — the safest option, IDs can't be changed/re-claimed like usernames.
 const WHITELIST_USER_IDS = csv('ATTESTATION_WHITELIST_USER_IDS')
 // Username whitelist (case-insensitive). Weaker than IDs.
-const WHITELIST_ALIASES = (process.env.ATTESTATION_WHITELIST_ALIASES ? csv('ATTESTATION_WHITELIST_ALIASES') : ['2xghostyjr', 'hauntsoul','dareal.carti', 'GBGLarabieTOP1', 'q49']).map(s => s.toLowerCase())
+const WHITELIST_ALIASES = (process.env.ATTESTATION_WHITELIST_ALIASES ? csv('ATTESTATION_WHITELIST_ALIASES') : ['2xghostyjr', 'hauntsoul',]).map(s => s.toLowerCase())
 // false = whitelist works even if the client doesn't send MetaNonce (needed for old clients)
 // true  = whitelist only works when Meta's nonce proves the caller owns the account
 const WHITELIST_REQUIRE_VERIFIED = process.env.WHITELIST_REQUIRE_VERIFIED === 'true'
@@ -56,8 +56,8 @@ const SECURITY_UPDATE_PENDING_DAYS = Number.parseInt(process.env.SECURITY_UPDATE
 
 const MOTHERSHIP_ENV_ID = '7f3a99dd-5598-4725-98cf-6538d28feb9f'
 const MOTHERSHIP_TITLE_ID = 'f3e9fb19'
-const APP_SHA256 = 'c9cf53e19b5737f926efd29f23b49d0c3b23edb9777bce22c2bb0ea65e8a3712'
-const APP_PACKAGE = 'com.carti.citytaggers'
+const APP_SHA256 = '5bda60613283ed8d8c4e7a9eef210da1ffd0c7fe8355b2869d38417beab39a1f'
+const APP_PACKAGE = 'com.hunters.rytec'
 
 const DailyTees: string[] = [ // put the item codes here
   '', '', '', '', '', '', '', ''
@@ -470,11 +470,11 @@ const attestLimit = limit('attest', 15, 60)
    BASIC / STATIC ENDPOINTS
    ════════════════════════════════════════════════════════════════ */
 app.get('/', (_req, res) => {
-  res.type('html').send(`<html><body><h1 style="color:red;font-size:10px;">backend is created by ghostyjr and yes its in js bitch, discord.gg/CITYTAGERS</h1></body></html>`)
+  res.type('html').send(`<html><body><h1 style="color:red;font-size:10px;">backend is created by ghostyjr and yes its in js bitch, discord.gg/AQUATAGERS</h1></body></html>`)
 })
 
 // health: shallow by default; ?deep=1 + admin secret also pings Mongo
-app.get(['/health', '/api/health', '/oldtags/health'], h(async (req, res) => {
+app.get(['/health', '/api/health', '/aquatags/health'], h(async (req, res) => {
   if (req.query.deep === '1' && isAdmin(req)) {
     const up = await dbOk()
     return res.status(up ? 200 : 503).json({ ok: up, db: up })
@@ -572,17 +572,17 @@ app.get('/api/ccu', limit('ccu', 30, 60), h(async (req, res) => {
 /* ════════════════════════════════════════════════════════════════
    TITLE DATA
    ════════════════════════════════════════════════════════════════ */
-app.all('/oldtags/titledata', limit('titledata', 60, 60), (_req, res) => {
+app.all('/aquatags/titledata', limit('titledata', 60, 60), (_req, res) => {
   res.json({
     EnableCustomAuthentication: 'true',
-    MOTD: '<color=red>WELCOME TO CITY TAGGERS!</color>\n<color=blue></color>\n<color=purple>DISCORD.GG/</color>\n<color=blue></color>\n<color=purple>UPDATE IS METRO 24</color>\n<color=blue></color>\n<color=red>OWNERS: CARTI ZOOM ZOOMY CREDITS TO GHOSTYJR</color>',
+    MOTD: '<color=red>WELCOME TO AQUA TAGS!</color>\n<color=blue></color>\n<color=purple>DISCORD.GG/</color>\n<color=blue></color>\n<color=purple>UPDATE IS METRO 24</color>\n<color=blue></color>\n<color=red>OWNERS: RYTEC ZOOM CREDITS TO GHOSTYJR</color>',
     LatestTOSVersion: '11.05.22.2',
     TOTD: generateTOTD(),
     BundleBoardSign: '<color=#FFFF00>B</color><color=#FFFB00>U</color><color=#FFF700>Y</color> <color=#FFEE00>E</color><color=#FFEA00>V</color><color=#FFE600>E</color><color=#FFE200>R</color><color=#FFDE00>Y</color> <color=#FFD500>C</color><color=#FFD100>O</color><color=#FFCD00>S</color><color=#FFC900>M</color><color=#FFC400>E</color><color=#FFC000>T</color><color=#FFBC00>I</color><color=#FFB800>C</color> <color=#FFB000>&</color> <color=#FFA700>F</color><color=#FFA300>I</color><color=#FF9F00>N</color><color=#FF9B00>G</color><color=#FF9600>E</color><color=#FF9200>R</color> <color=#FF8A00>P</color><color=#FF8600>A</color><color=#FF8200>I</color><color=#FF7D00>N</color><color=#FF7900>T</color><color=#FF7500>E</color><color=#FF7100>R</color> <color=#FF6900>F</color><color=#FF6400>O</color><color=#FF6000>R</color> <color=#FF5800>A</color> <color=#FF4F00>T</color><color=#FF4B00>O</color><color=#FF4700>T</color><color=#FF4300>A</color><color=#FF3F00>L</color> <color=#FF3600>O</color><color=#FF3200>F</color> <color=#FF2A00>15</color> <color=#FF2100>D</color><color=#FF1D00>O</color><color=#FF1900>L</color><color=#FF1500>L</color><color=#FF1100>A</color><color=#FF0D00>R</color><color=#FF0800>S</color><color=#FF0400>!</color><color=#FF0000>!</color>',
-    BundleKioskSign: '<color=yellow>DISCORD.GG/NvZ5RG3eRp</color>',
+    BundleKioskSign: '<color=yellow>DISCORD.GG/AQUATAGS</color>',
     BundleLargeSign: '<color=#00C3FF>D</color><color=#00B5FF>O</color><color=#00A7FF>N</color><color=#009AFF>A</color><color=#008CFF>T</color><color=#007EFF>E</color> <color=#0063FF>U</color><color=#0055FF>S</color><color=#0047FF>!</color>',
     SeasonalStoreBoardSign: '<color=#FF8C00>Y</color><color=#FB8800>O</color><color=#F88500>U</color> <color=#F07E00>C</color><color=#ED7A00>A</color><color=#E97600>N</color><color=#E57300>N</color><color=#E26F00>O</color><color=#DE6C00>T</color> <color=#D76500>B</color><color=#D36100>U</color><color=#CF5D00>Y</color> <color=#C85600>T</color><color=#C45300>H</color><color=#C14F00>E</color> <color=#B94800>A</color><color=#B64400>D</color><color=#B24100>M</color><color=#AE3D00>I</color><color=#AB3900>N</color> <color=#A33200>B</color><color=#A02F00>A</color><color=#9C2B00>D</color><color=#982700>G</color><color=#952400>E</color> <color=#8D1D00>O</color><color=#8A1900>R</color> <color=#821200>S</color><color=#7F0E00>T</color><color=#7B0B00>I</color><color=#770700>C</color><color=#740400>K</color><color=#700000>!</color>',
-    BundleKioskButton: '<color=yellow>DISCORD.GG/NvZ5RG3eRp</color>',
+    BundleKioskButton: '<color=yellow>DISCORD.GG/AQUATAGS</color>',
     UseLegacyIAP: 'false',
     VotekickDuration: '10',
     AutoMuteCheckedHours: '336',
@@ -605,7 +605,7 @@ app.all('/oldtags/titledata', limit('titledata', 60, 60), (_req, res) => {
 /* ════════════════════════════════════════════════════════════════
    PLAYFAB AUTH
    ════════════════════════════════════════════════════════════════ */
-app.all(['/oldtags/api/CachePlayFabId', '/oldtags/CachePlayFabId'], authLimit, h(async (req, res) => {
+app.all(['/aquatags/api/CachePlayFabId', '/aquatags/CachePlayFabId'], authLimit, h(async (req, res) => {
   const { Platform, SessionTicket, PlayFabId } = obj(req.body)
   if (Platform !== 'Quest' || !isStr(SessionTicket, 1024) || !isPlayFabId(PlayFabId)) return res.sendStatus(401)
   const owner = await authenticateTicket(SessionTicket)
@@ -735,7 +735,7 @@ function pfAuthHandler(newer: boolean): RequestHandler {
   })
 }
 
-app.all(['/oldtags/api/PlayFabAuthentication', '/oldtags/PlayFabAuthentication'], authLimit, pfAuthHandler(false))
+app.all(['/aquatags/api/PlayFabAuthentication', '/aquatags/PlayFabAuthentication'], authLimit, pfAuthHandler(false))
 app.all('/api/playfabauthentication/newerupdates', authLimit, pfAuthHandler(true))
 
 /* ════════════════════════════════════════════════════════════════
@@ -770,8 +770,8 @@ const handlePhotonAuth = h(async (req, res) => {
 
   return res.json({ ResultCode: 1, UserId: PlayFabId })
 })
-app.all(['/api/photon', '/oldtags/photon', '/oldtags/api/photon'], limit('photon', 60, 60), handlePhotonAuth)
-app.all(['/api/photon/newerupds', '/oldtags/photon/newerupds', '/oldtags/api/photon/newerupds'], limit('photon', 60, 60), handlePhotonAuth)
+app.all(['/api/photon', '/aquatags/photon', '/aquatags/api/photon'], limit('photon', 60, 60), handlePhotonAuth)
+app.all(['/api/photon/newerupds', '/aquatags/photon/newerupds', '/aquatags/api/photon/newerupds'], limit('photon', 60, 60), handlePhotonAuth)
 
 /* ════════════════════════════════════════════════════════════════
    IAP
@@ -1017,13 +1017,13 @@ app.all('/v2/player/client/auth/complete/QUEST', attestLimit, h(async (req, res)
 const GET = ['GET']
 const BOTH = ['GET', 'POST']
 const ROUTE_METHODS: Record<string, string[]> = {
-  '/': GET, '/health': GET, '/api/health': GET, '/oldtags/health': GET, '/api/ccu': GET,
+  '/': GET, '/health': GET, '/api/health': GET, '/aquatags/health': GET, '/api/ccu': GET,
   '/api/saveagreements': BOTH, '/api/loadagreements': BOTH, '/api/getacceptedagreements': BOTH, '/api/submitacceptedagreements': BOTH,
   '/api/checkforbadname': BOTH, '/api/getrandomname': BOTH, '/api/returncurrentversionv2': BOTH,
   '/api/addgoodsessionticket': BOTH, '/api/player/online': BOTH, '/api/player/offline': BOTH,
-  '/oldtags/titledata': BOTH,
-  '/oldtags/api/cacheplayfabid': BOTH, '/oldtags/cacheplayfabid': BOTH,
-  '/oldtags/api/playfabauthentication': BOTH, '/oldtags/playfabauthentication': BOTH,
+  '/aquatags/titledata': BOTH,
+  '/aquatags/api/cacheplayfabid': BOTH, '/aquatags/cacheplayfabid': BOTH,
+  '/aquatags/api/playfabauthentication': BOTH, '/aquatags/playfabauthentication': BOTH,
   '/api/playfabauthentication/newerupdates': BOTH, '/api/photon/newerupds': BOTH,
   '/i/api/consumeoculusiap': BOTH,
   '/v2/player/client/auth/begin/quest': BOTH, '/v2/player/client/auth/complete/quest': BOTH
