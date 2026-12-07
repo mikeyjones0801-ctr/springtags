@@ -35,7 +35,7 @@ const BANNED_HWIDS = csv('BANNED_HWIDS')
 // Whitelist by Meta USER ID (numeric) — the safest option, IDs can't be changed/re-claimed like usernames.
 const WHITELIST_USER_IDS = csv('ATTESTATION_WHITELIST_USER_IDS')
 // Username whitelist (case-insensitive). Weaker than IDs.
-const WHITELIST_ALIASES = (process.env.ATTESTATION_WHITELIST_ALIASES ? csv('ATTESTATION_WHITELIST_ALIASES') : ['2xghostyjr', 'hauntsoul',]).map(s => s.toLowerCase())
+const WHITELIST_ALIASES = (process.env.ATTESTATION_WHITELIST_ALIASES ? csv('ATTESTATION_WHITELIST_ALIASES') : ['2xghostyjr', 'hauntsoul', 'fein4', 'rpgg', 'juneisha']).map(s => s.toLowerCase())
 // false = whitelist works even if the client doesn't send MetaNonce (needed for old clients)
 // true  = whitelist only works when Meta's nonce proves the caller owns the account
 const WHITELIST_REQUIRE_VERIFIED = process.env.WHITELIST_REQUIRE_VERIFIED === 'true'
@@ -58,6 +58,135 @@ const MOTHERSHIP_ENV_ID = '7f3a99dd-5598-4725-98cf-6538d28feb9f'
 const MOTHERSHIP_TITLE_ID = 'f3e9fb19'
 const APP_SHA256 = '5bda60613283ed8d8c4e7a9eef210da1ffd0c7fe8355b2869d38417beab39a1f'
 const APP_PACKAGE = 'com.aAquahunters.rytec'
+
+/* ════════════════════════════════════════════════════════════════
+   FRIDA / ROOT / CHEAT TOOL DETECTION
+   These are checked against the installed_packages list from the
+   attestation claims (John?.device_state?.installed_packages).
+   ════════════════════════════════════════════════════════════════ */
+
+// Known Frida / instrumentation server packages
+const FRIDA_PACKAGES = new Set([
+  'com.frida',
+  'com.frida.server',
+  're.frida.server',
+  'org.fridadynamic',
+])
+
+// /su binary paths that show up in certain attestation claim fields.
+// Quest attestation may surface these under app_state or device_state.
+const SU_PATHS = [
+  '/su',
+  '/su/bin/su',
+  '/sbin/su',
+  '/system/bin/su',
+  '/system/xbin/su',
+  '/system/su',
+  '/data/local/xbin/su',
+  '/data/local/bin/su',
+  '/data/local/su',
+  '/system/bin/.ext/su',
+  '/system/bin/failsafe/su',
+  '/system/sd/xbin/su',
+  '/system/usr/we-need-root/su',
+  '/cache/su',
+  '/tmp/su',                        // /tmp/whatever — the one you mentioned
+  '/tmp/frida-server',              // frida-server in /tmp
+  '/tmp/re.frida.server',
+  '/tmp/.frida-server',
+]
+
+// Suspicious / banned packages: cheat apps, Quest root tools, etc.
+const SUSPICIOUS_PACKAGES = new Set([
+  // — Frida & instrumentation —
+  'com.frida',
+  'com.frida.server',
+  're.frida.server',
+  'org.fridadynamic',
+  // — Root / Magisk —
+  'com.topjohnwu.magisk',
+  'com.singularity.magisk',         // requested
+  // — Quest-specific cheat / mod tools —
+  'com.lumi.singularity',           // requested
+  'com.dabeans.questtools',         // requested
+  // — General cheat / sideload detection —
+  'com.cheatdroid',
+  'com.lucky.patcher',
+  'com.android.vending.luckypatcher',
+  'ru.meefik.busybox',
+  'stericson.busybox',
+  'com.koushikdutta.superuser',
+  'eu.chainfire.supersu',
+  'com.noshufou.android.su',
+  'com.thirdparty.superuser',
+  'com.yellowes.su',
+])
+
+/**
+ * Inspect the parsed attestation claims object for signs of Frida,
+ * su binaries in /tmp (and other root paths), and banned packages.
+ *
+ * Returns a human-readable reason string if something bad is found,
+ * or null if everything looks clean.
+ */
+function detectCheats(claims: any): string | null {
+  if (!claims || typeof claims !== 'object') return null
+
+  // ── 1. installed packages list ──────────────────────────────────
+  // Meta's attestation puts this under device_state.installed_packages
+  // as an array of package-name strings.
+  const pkgs: unknown[] = Array.isArray(claims?.device_state?.installed_packages)
+    ? claims.device_state.installed_packages
+    : []
+
+  for (const pkg of pkgs) {
+    if (typeof pkg !== 'string') continue
+    const lower = pkg.toLowerCase().trim()
+    if (SUSPICIOUS_PACKAGES.has(lower)) {
+      return `Banned package detected: ${lower}`
+    }
+    // catch frida variants not in the static set (re.frida.*, *.frida.*)
+    if (lower.includes('frida')) {
+      return `Frida-related package detected: ${lower}`
+    }
+    if (lower.includes('magisk')) {
+      return `Magisk-related package detected: ${lower}`
+    }
+  }
+
+  // ── 2. su / frida-server paths in device file system hints ──────
+  // Some attestation formats surface accessible file paths under
+  // device_state.accessible_paths or similar fields.
+  const accessiblePaths: unknown[] = Array.isArray(claims?.device_state?.accessible_paths)
+    ? claims.device_state.accessible_paths
+    : []
+
+  for (const p of accessiblePaths) {
+    if (typeof p !== 'string') continue
+    const norm = p.trim()
+    if (SU_PATHS.includes(norm)) {
+      return `Root/Frida binary path accessible: ${norm}`
+    }
+    if (norm.toLowerCase().includes('frida')) {
+      return `Frida path accessible: ${norm}`
+    }
+  }
+
+  // ── 3. app_state extra packages (some schemas put it here too) ──
+  const appPkgs: unknown[] = Array.isArray(claims?.app_state?.installed_packages)
+    ? claims.app_state.installed_packages
+    : []
+
+  for (const pkg of appPkgs) {
+    if (typeof pkg !== 'string') continue
+    const lower = pkg.toLowerCase().trim()
+    if (SUSPICIOUS_PACKAGES.has(lower) || lower.includes('frida') || lower.includes('magisk')) {
+      return `Banned package in app_state: ${lower}`
+    }
+  }
+
+  return null
+}
 
 const DailyTees: string[] = [ // put the item codes here
   '', '', '', '', '', '', '', ''
@@ -474,7 +603,7 @@ app.get('/', (_req, res) => {
 })
 
 // health: shallow by default; ?deep=1 + admin secret also pings Mongo
-app.get(['/health', '/api/health', '/aquatags/health'], h(async (req, res) => {
+app.get(['/health', '/api/health', '/oldtags/health'], h(async (req, res) => {
   if (req.query.deep === '1' && isAdmin(req)) {
     const up = await dbOk()
     return res.status(up ? 200 : 503).json({ ok: up, db: up })
@@ -572,17 +701,17 @@ app.get('/api/ccu', limit('ccu', 30, 60), h(async (req, res) => {
 /* ════════════════════════════════════════════════════════════════
    TITLE DATA
    ════════════════════════════════════════════════════════════════ */
-app.all('/aquatags/titledata', limit('titledata', 60, 60), (_req, res) => {
+app.all('/oldtags/titledata', limit('titledata', 60, 60), (_req, res) => {
   res.json({
     EnableCustomAuthentication: 'true',
-    MOTD: '<color=red>WELCOME TO AQUA TAGS!</color>\n<color=blue></color>\n<color=purple>DISCORD.GG/</color>\n<color=blue></color>\n<color=purple>UPDATE IS METRO 24</color>\n<color=blue></color>\n<color=red>OWNERS: RYTEC ZOOM CREDITS TO GHOSTYJR</color>',
+    MOTD: '<color=#EB28EB>W</color><color=#E627EC>E</color><color=#E226ED>L</color><color=#DD26EE>C</color><color=#D925EF>O</color><color=#D425F0>M</color><color=#D024F1>E</color> <color=#C723F3>T</color><color=#C223F4>O</color> <color=#B922F6>A</color><color=#B521F7>Q</color><color=#B021F8>U</color><color=#AC20F9>A</color> <color=#A31FFB>T</color><color=#9E1FFC>A</color><color=#9A1EFD>G</color><color=#961EFF>!</color>\n\n<color=#AA28FF>W</color><color=#A629FF>E</color> <color=#9E2BFF>A</color><color=#9B2CFF>R</color><color=#972DFF>E</color> <color=#902FFF>I</color><color=#8C30FF>N</color> <color=#8433FF>M</color><color=#8134FF>E</color><color=#7D35FF>T</color><color=#7936FF>R</color><color=#7937FF>O</color> <color=#6E39FF>2</color><color=#6B3AFF>0</color><color=#673CFF>2</color><color=#633DFF>4</color> <color=#5C3FFF>U</color><color=#5840FF>P</color><color=#5441FF>D</color><color=#5142FF>A</color><color=#4D43FF>T</color><color=#4944FF>E</color><color=#4646FF>!</color>\n\n<color=#3C50FF>I</color><color=#3A52FF>F</color> <color=#3756FF>U</color> <color=#335AFF>D</color><color=#325CFF>O</color><color=#305FFF>N</color><color=#2F61FF>T</color> <color=#2B65FF>A</color><color=#2A67FF>U</color><color=#2869FF>T</color><color=#266CFF>H</color> <color=#2370FF>J</color><color=#2272FF>U</color><color=#2074FF>S</color><color=#1E76FF>T</color> <color=#1B7BFF>R</color><color=#197DFF>E</color><color=#187FFF>S</color><color=#1681FF>T</color><color=#1583FF>A</color><color=#1386FF>R</color><color=#1188FF>T</color> <color=#0E8CFF>Y</color><color=#0C8EFF>O</color><color=#0B90FF>U</color><color=#0993FF>R</color> <color=#0697FF>G</color><color=#0499FF>A</color><color=#039BFF>M</color><color=#019DFF>E</color><color=#00A0FF>!</color>\n\n<color=#00AAFF>B</color><color=#00ACFE>O</color><color=#00AEFD>O</color><color=#00B0FC>S</color><color=#00B2FB>T</color> <color=#00B6FA>T</color><color=#00B8F9>H</color><color=#00BAF8>E</color> <color=#00BEF6>S</color><color=#00C0F5>E</color><color=#00C2F5>R</color><color=#00C4F4>V</color><color=#00C6F3>E</color><color=#00C8F2>R</color> <color=#00CCF0>F</color><color=#00CEF0>O</color><color=#00D0EF>R</color> <color=#00D4ED>C</color><color=#00D6EC>O</color><color=#00D8EB>S</color><color=#00DAEB>M</color><color=#00DCEA>E</color><color=#00DEE9>T</color><color=#00E0E8>I</color><color=#00E2E7>C</color><color=#00E4E6>S</color><color=#00E6E6>!</color>\n\n<color=#00E6AA>O</color><color=#00E5AB>W</color><color=#00E4AD>N</color><color=#00E3AF>E</color><color=#00E2B0>R</color><color=#00E1B2>S</color><color=#00E0B4>:</color> <color=#00DFB7>Z</color><color=#00DEB9>O</color><color=#00DDBB>O</color><color=#00DCBC>M</color><color=#00DBBE>,</color> <color=#00DAC2>G</color><color=#00D9C3>H</color><color=#00D8C5>O</color><color=#00D7C7>S</color><color=#00D6C8>T</color><color=#00D5CA>Y</color><color=#00D4CC>J</color><color=#00D4CE>R</color><color=#00D3CF>,</color> <color=#00D1D3>R</color><color=#00D0D4>Y</color><color=#00CFD6>T</color><color=#00CED8>E</color><color=#00CEDA>C</color><color=#00CDDB>,</color> <color=#00CBDF>C</color><color=#00CAE0>O</color><color=#00C9E2>Z</color><color=#00C8E4>I</color><color=#00C8E6>E</color>',
     LatestTOSVersion: '11.05.22.2',
     TOTD: generateTOTD(),
     BundleBoardSign: '<color=#FFFF00>B</color><color=#FFFB00>U</color><color=#FFF700>Y</color> <color=#FFEE00>E</color><color=#FFEA00>V</color><color=#FFE600>E</color><color=#FFE200>R</color><color=#FFDE00>Y</color> <color=#FFD500>C</color><color=#FFD100>O</color><color=#FFCD00>S</color><color=#FFC900>M</color><color=#FFC400>E</color><color=#FFC000>T</color><color=#FFBC00>I</color><color=#FFB800>C</color> <color=#FFB000>&</color> <color=#FFA700>F</color><color=#FFA300>I</color><color=#FF9F00>N</color><color=#FF9B00>G</color><color=#FF9600>E</color><color=#FF9200>R</color> <color=#FF8A00>P</color><color=#FF8600>A</color><color=#FF8200>I</color><color=#FF7D00>N</color><color=#FF7900>T</color><color=#FF7500>E</color><color=#FF7100>R</color> <color=#FF6900>F</color><color=#FF6400>O</color><color=#FF6000>R</color> <color=#FF5800>A</color> <color=#FF4F00>T</color><color=#FF4B00>O</color><color=#FF4700>T</color><color=#FF4300>A</color><color=#FF3F00>L</color> <color=#FF3600>O</color><color=#FF3200>F</color> <color=#FF2A00>15</color> <color=#FF2100>D</color><color=#FF1D00>O</color><color=#FF1900>L</color><color=#FF1500>L</color><color=#FF1100>A</color><color=#FF0D00>R</color><color=#FF0800>S</color><color=#FF0400>!</color><color=#FF0000>!</color>',
-    BundleKioskSign: '<color=yellow>DISCORD.GG/AQUATAGS</color>',
+    BundleKioskSign: '<color=yellow>DISCORD.GG/aquatags</color>',
     BundleLargeSign: '<color=#00C3FF>D</color><color=#00B5FF>O</color><color=#00A7FF>N</color><color=#009AFF>A</color><color=#008CFF>T</color><color=#007EFF>E</color> <color=#0063FF>U</color><color=#0055FF>S</color><color=#0047FF>!</color>',
     SeasonalStoreBoardSign: '<color=#FF8C00>Y</color><color=#FB8800>O</color><color=#F88500>U</color> <color=#F07E00>C</color><color=#ED7A00>A</color><color=#E97600>N</color><color=#E57300>N</color><color=#E26F00>O</color><color=#DE6C00>T</color> <color=#D76500>B</color><color=#D36100>U</color><color=#CF5D00>Y</color> <color=#C85600>T</color><color=#C45300>H</color><color=#C14F00>E</color> <color=#B94800>A</color><color=#B64400>D</color><color=#B24100>M</color><color=#AE3D00>I</color><color=#AB3900>N</color> <color=#A33200>B</color><color=#A02F00>A</color><color=#9C2B00>D</color><color=#982700>G</color><color=#952400>E</color> <color=#8D1D00>O</color><color=#8A1900>R</color> <color=#821200>S</color><color=#7F0E00>T</color><color=#7B0B00>I</color><color=#770700>C</color><color=#740400>K</color><color=#700000>!</color>',
-    BundleKioskButton: '<color=yellow>DISCORD.GG/AQUATAGS</color>',
+    BundleKioskButton: '<color=yellow>DISCORD.GG/aquatags</color>',
     UseLegacyIAP: 'false',
     VotekickDuration: '10',
     AutoMuteCheckedHours: '336',
@@ -605,7 +734,7 @@ app.all('/aquatags/titledata', limit('titledata', 60, 60), (_req, res) => {
 /* ════════════════════════════════════════════════════════════════
    PLAYFAB AUTH
    ════════════════════════════════════════════════════════════════ */
-app.all(['/aquatags/api/CachePlayFabId', '/aquatags/CachePlayFabId'], authLimit, h(async (req, res) => {
+app.all(['/oldtags/api/CachePlayFabId', '/oldtags/CachePlayFabId'], authLimit, h(async (req, res) => {
   const { Platform, SessionTicket, PlayFabId } = obj(req.body)
   if (Platform !== 'Quest' || !isStr(SessionTicket, 1024) || !isPlayFabId(PlayFabId)) return res.sendStatus(401)
   const owner = await authenticateTicket(SessionTicket)
@@ -735,7 +864,7 @@ function pfAuthHandler(newer: boolean): RequestHandler {
   })
 }
 
-app.all(['/aquatags/api/PlayFabAuthentication', '/aquatags/PlayFabAuthentication'], authLimit, pfAuthHandler(false))
+app.all(['/oldtags/api/PlayFabAuthentication', '/oldtags/PlayFabAuthentication'], authLimit, pfAuthHandler(false))
 app.all('/api/playfabauthentication/newerupdates', authLimit, pfAuthHandler(true))
 
 /* ════════════════════════════════════════════════════════════════
@@ -770,8 +899,8 @@ const handlePhotonAuth = h(async (req, res) => {
 
   return res.json({ ResultCode: 1, UserId: PlayFabId })
 })
-app.all(['/api/photon', '/aquatags/photon', '/aquatags/api/photon'], limit('photon', 60, 60), handlePhotonAuth)
-app.all(['/api/photon/newerupds', '/aquatags/photon/newerupds', '/aquatags/api/photon/newerupds'], limit('photon', 60, 60), handlePhotonAuth)
+app.all(['/api/photon', '/oldtags/photon', '/oldtags/api/photon'], limit('photon', 60, 60), handlePhotonAuth)
+app.all(['/api/photon/newerupds', '/oldtags/photon/newerupds', '/oldtags/api/photon/newerupds'], limit('photon', 60, 60), handlePhotonAuth)
 
 /* ════════════════════════════════════════════════════════════════
    IAP
@@ -964,6 +1093,21 @@ app.all('/v2/player/client/auth/complete/QUEST', attestLimit, h(async (req, res)
     return fail('Attestation token expired.')
   }
 
+  /* ── Frida / root / suspicious-package check ───────────────────
+     Runs AFTER timestamp and HWID checks (we want a valid claim before we
+     interrogate its contents) but BEFORE the alt-account check and replay
+     protection, so a modder doesn't burn their replay slot on a ban. ── */
+  const cheatReason = detectCheats(John)
+  if (cheatReason) {
+    await ban(`CHEAT TOOL DETECTED: ${cheatReason}`)
+    await logEvent(COLORS.fail, 'Cheat Tool / Root Detected', {
+      UserId, Hwid, MetaUser, Ip,
+      Reason: cheatReason,
+      InstalledPackages: JSON.stringify(John?.device_state?.installed_packages ?? []).slice(0, 400)
+    })
+    return fail('Unauthorized software detected on device.')
+  }
+
   let accountCount = 0
   if (dbUp) {
     try {
@@ -1017,13 +1161,13 @@ app.all('/v2/player/client/auth/complete/QUEST', attestLimit, h(async (req, res)
 const GET = ['GET']
 const BOTH = ['GET', 'POST']
 const ROUTE_METHODS: Record<string, string[]> = {
-  '/': GET, '/health': GET, '/api/health': GET, '/aquatags/health': GET, '/api/ccu': GET,
+  '/': GET, '/health': GET, '/api/health': GET, '/oldtags/health': GET, '/api/ccu': GET,
   '/api/saveagreements': BOTH, '/api/loadagreements': BOTH, '/api/getacceptedagreements': BOTH, '/api/submitacceptedagreements': BOTH,
   '/api/checkforbadname': BOTH, '/api/getrandomname': BOTH, '/api/returncurrentversionv2': BOTH,
   '/api/addgoodsessionticket': BOTH, '/api/player/online': BOTH, '/api/player/offline': BOTH,
-  '/aquatags/titledata': BOTH,
-  '/aquatags/api/cacheplayfabid': BOTH, '/aquatags/cacheplayfabid': BOTH,
-  '/aquatags/api/playfabauthentication': BOTH, '/aquatags/playfabauthentication': BOTH,
+  '/oldtags/titledata': BOTH,
+  '/oldtags/api/cacheplayfabid': BOTH, '/oldtags/cacheplayfabid': BOTH,
+  '/oldtags/api/playfabauthentication': BOTH, '/oldtags/playfabauthentication': BOTH,
   '/api/playfabauthentication/newerupdates': BOTH, '/api/photon/newerupds': BOTH,
   '/i/api/consumeoculusiap': BOTH,
   '/v2/player/client/auth/begin/quest': BOTH, '/v2/player/client/auth/complete/quest': BOTH
